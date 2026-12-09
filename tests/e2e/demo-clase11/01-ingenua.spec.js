@@ -17,7 +17,7 @@
  *      es la razon numero uno por la que reduce intermitencia.
  */
 import { test, expect } from '@playwright/test';
-import { resetearSistema, USUARIOS, CUPONES, PRODUCTOS } from './datos/fixtures.js';
+import { resetearSistema, USUARIOS, CUPONES, PRODUCTOS } from "../support/datos/fixtures.js";
 
 test.beforeEach(async ({ request }) => {
   await resetearSistema(request);

@@ -17,7 +17,6 @@ export const API = process.env.API_URL || 'http://localhost:4000/api';
 
 export const USUARIOS = {
   cliente: { email: 'cliente@demo.cl', password: 'Demo1234' },
-  admin:   { email: 'admin@demo.cl',   password: 'Admin1234' },
 };
 
 /*
@@ -51,7 +50,16 @@ export const REGLAS = {
  * y que el orden de ejecucion no importe.
  */
 export async function resetearSistema(request) {
-  const res = await request.post(`${API}/test/reset`);
+  const api = validarDestinoAislado();
+  const handshake = await request.get(`${new URL(api).origin}/__qa_v137/context`, {
+    headers: { 'x-qa-fixture': process.env.QA_V137_FIXTURE_KEY }, maxRedirects: 0,
+  });
+  if (handshake.status() !== 200) throw new Error('El runner aislado no confirmó la propiedad del fixture.');
+  const context = await handshake.json();
+  if (!context || context.isolated !== true || Object.keys(context).length !== 1) {
+    throw new Error('El contexto recibido no identifica un fixture aislado.');
+  }
+  const res = await request.post(`${api}/test/reset`, { maxRedirects: 0 });
   if (!res.ok()) {
     throw new Error(
       `No se pudo resetear el sistema (${res.status()}). ` +
@@ -59,4 +67,15 @@ export async function resetearSistema(request) {
     );
   }
   return res.json();
+}
+
+export function validarDestinoAislado() {
+  const env = process.env;
+  const match = /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/api$/.exec(env.API_URL || '');
+  if (env.QA_V137_LOCAL_RUNNER !== '1' || env.CP029_ISOLATED_BACKEND !== '1' ||
+      !env.QA_V137_FIXTURE_KEY?.trim() || !match || Number(match[1]) > 65535 ||
+      env.API_URL !== env.VITE_API_URL || env.API_URL !== API) {
+    throw new Error('El reset exige runner local, clave de fixture y API_URL/VITE_API_URL IPv4 loopback idénticas y canónicas.');
+  }
+  return env.API_URL;
 }

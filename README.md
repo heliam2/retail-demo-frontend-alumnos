@@ -33,7 +33,7 @@ que probarías en una tienda real, pero en un entorno controlado y reseteable.
 | Estado | Context API (`store.jsx`) + capa `api.js` |
 | Persistencia local | `localStorage` (token + usuario) |
 | Auth | Guarda el JWT que devuelve el backend y lo manda en cada request |
-| Tests | Sin test runner configurado |
+| Tests | Playwright por dominio; ejecución oficial aislada |
 
 ---
 
@@ -127,31 +127,27 @@ nombre/dirección/región/comuna/pago + cupón vía `api.quote`), `OrderConfirma
 
 ## Pruebas (`tests/`)
 
-Todo lo que es prueba vive bajo `tests/`, organizado por nivel — misma
-convención que el repositorio del backend:
+En la terminal PowerShell de VS Code, abierta en **esta carpeta**, ejecuta:
 
-```
-tests/
-└── e2e/        pruebas end-to-end por la interfaz (Playwright)
+```powershell
+npm.cmd run test:e2e:oficial
 ```
 
-Los niveles de abajo (unitaria, componente, integración) se verifican contra el
-backend y viven en `retail-demo-backend-alumnos/tests/`.
+El comando inicia y detiene sus propias instancias de frontend y backend real,
+con datos sintéticos descartables. **No inicies el backend manualmente** ni uses
+una API compartida. Requiere Node 22.20.0 (validado), npm 10.9.3, dependencias locales de ambos repositorios
+y Chromium de Playwright disponibles; no instala ni actualiza paquetes.
+Imprime siempre una carpeta nueva con `results.json` e `index.html` saneados,
+incluso cuando falla. El HTML es un resumen seguro, no el reporte nativo de Playwright.
+La [guía de pruebas](tests/README.md#ejecución-oficial-desde-vs-code) explica filtros,
+prerrequisitos y cómo interpretar los resultados sin confundir ejecución con aprobación.
 
-```bash
-# terminal 1 · en el repositorio del backend
-npm run dev                        # la API en el 4000
+Playwright está configurado para pruebas de interfaz **por dominio**: catálogo,
+carro, checkout, cuenta, favoritos, pedidos, reseñas y viewport. Los cuatro ejemplos
+docentes permanecen separados; comparten datos, fixture y Page Objects, sin duplicarlos.
 
-# terminal 2 · acá
-npx playwright install chromium    # solo la primera vez
-npm run test:e2e
-npm run test:e2e:ui                # modo interactivo
-```
-
-`tests/e2e/demo-clase11/` trae los ejemplos de la clase 11, y su estructura de
-carpetas **es** la arquitectura en capas: `datos/` es la capa 2, `paginas/` la
-3, `acciones/` la 4, los `.spec.js` la 5, y `playwright.config.js` la 1 y la 6.
-Detalle en `tests/README.md`.
+La [guía de pruebas](tests/README.md) explica la estructura, los filtros por CP y
+los reportes y el inventario portable de CP/criterios/niveles/fuentes, sin requerir archivos del curso. Frontend y backend deben estar en carpetas hermanas. El reset exige marcas locales, objetivos canónicos y handshake con clave del wrapper; las marcas por sí solas no acreditan propiedad. Las pruebas solo modifican copias sintéticas, no el backend original.
 
 ## Decisiones de diseño orientadas a QA
 
@@ -172,5 +168,6 @@ Detalle en `tests/README.md`.
 | Tailwind CSS | Estilos (design system nuevo, convive con CSS legacy) |
 | Context API (`store.jsx`) | Estado global: sesión, carro, wishlist |
 
-El frontend no tiene test runner configurado (sin Jest/Vitest, sin `*.test.js`, sin
-script `test` en `package.json`).
+El frontend usa Playwright (`test:e2e:oficial`, `test:e2e` y `test:e2e:ui`).
+`test:harness` verifica el lanzador con `node:test`, no con Jest. No tiene
+Jest/Vitest ni un script `test` genérico; el lockfile por sí solo no acredita instalación local.

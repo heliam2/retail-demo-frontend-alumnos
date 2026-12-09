@@ -35,8 +35,8 @@ cuesta minutos en vez de milisegundos y no agrega información.
 ## Paso 2 · Lee lo que ya existe
 
 - `tests/e2e/demo-clase11/03-en-capas.spec.js` — el ejemplo de clase
-- `tests/e2e/demo-clase11/paginas/` — los page objects
-- `tests/e2e/demo-clase11/datos/fixtures.js` — usuarios, cupones, productos y `resetearSistema`
+- `tests/e2e/support/paginas/` — los page objects
+- `tests/e2e/support/datos/fixtures.js` — usuarios, cupones, productos y `resetearSistema`
 - `tests/e2e/playwright.config.js` — baseURL y configuración
 
 ## Paso 3 · Las capas, y qué va en cada una

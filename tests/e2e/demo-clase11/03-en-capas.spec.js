@@ -14,15 +14,11 @@
  * Fijate en que NO aparece ni un data-testid, ni una URL, ni un codigo de
  * cupon literal. Cada cosa vive en su capa.
  */
-import { test, expect } from '@playwright/test';
-import { PaginaLogin } from './paginas/PaginaLogin.js';
-import { PaginaProducto } from './paginas/PaginaProducto.js';
-import { PaginaCarro } from './paginas/PaginaCarro.js';
-import { resetearSistema, USUARIOS, CUPONES, PRODUCTOS } from './datos/fixtures.js';
-
-test.beforeEach(async ({ request }) => {
-  await resetearSistema(request);                                       // capa 2
-});
+import { test, expect, paths, pesos } from "../support/fixture.js";
+import { PaginaLogin } from "../support/paginas/PaginaLogin.js";
+import { PaginaProducto } from "../support/paginas/PaginaProducto.js";
+import { PaginaCarro } from "../support/paginas/PaginaCarro.js";
+import { USUARIOS, CUPONES, PRODUCTOS } from "../support/datos/fixtures.js";
 
 test('un cupon expirado no cambia el total', async ({ page }) => {
   await new PaginaLogin(page).iniciarSesionComo(USUARIOS.cliente);      // capa 3
@@ -38,7 +34,7 @@ test('un cupon expirado no cambia el total', async ({ page }) => {
   await expect(carro.totalLocator()).toHaveText(totalAntes);
 });
 
-test('un cupon valido si cambia el total', async ({ page }) => {
+test("CP-024: Aplicar cupón válido — el cupón válido muestra el total exacto de la cotización actualizada", async ({ page }) => {
   /*
    * El contrapeso del caso anterior. Si solo verificaramos que el total no
    * cambia con cupones malos, una pantalla que IGNORARA todos los cupones
@@ -52,10 +48,17 @@ test('un cupon valido si cambia el total', async ({ page }) => {
   await carro.abrir();
   const totalAntes = await carro.total();
 
+  const cotizacion = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith(paths.cotizacion) &&
+    response.request().method() === 'POST' && response.request().postDataJSON()?.couponCode === CUPONES.valido);
   await carro.aplicarCupon(CUPONES.valido);
+  const respuesta = await cotizacion;
+  expect(respuesta.ok()).toBe(true);
+  const { total } = await respuesta.json();
 
   await expect(carro.mensajeDeError()).toBeHidden();
   await expect(carro.totalLocator()).not.toHaveText(totalAntes);
+  await expect(carro.totalLocator()).toHaveText(pesos(total));
 });
 
 /*

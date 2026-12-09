@@ -2,7 +2,8 @@ export class PaginaCheckout {
   constructor(page) {
     this.page = page;
     this.resumen = page.getByTestId('order-summary');
-    this.total = page.getByTestId('summary-total');
+    this.total = page.getByTestId('summary-total').locator(':scope > span').last();
+    this.error = page.getByTestId('checkout-error');
     this.destinatario = page.getByTestId('recipient-name-input');
     this.direccion = page.getByTestId('address-input');
     this.region = page.getByTestId('region-select');

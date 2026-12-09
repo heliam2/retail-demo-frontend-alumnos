@@ -14,6 +14,13 @@ export class PaginaProducto {
     this.comuna         = page.getByTestId('shipping-comuna-input');
     this.cotizarEnvio   = page.getByTestId('shipping-quote-btn');
     this.resultadoEnvio = page.getByTestId('shipping-result');
+    this.stockEnTienda  = page.getByTestId('store-availability');
+    this.resenas        = page.getByTestId('reviews-list');
+    this.promedio       = page.getByTestId('reviews-average');
+    this.comentario     = page.getByTestId('review-comment-input');
+    this.calificacion   = page.getByTestId('review-rating-select');
+    this.publicarResena = page.getByTestId('submit-review-btn');
+    this.mensajeResena  = page.getByTestId('review-message');
   }
 
   async abrir(productoId) {
@@ -40,5 +47,17 @@ export class PaginaProducto {
 
   mensajeDeConfirmacion() {
     return this.mensaje;
+  }
+
+  resena(id) { return this.resenas.getByTestId(`review-${id}`); }
+
+  quitarResena(id) {
+    return this.resena(id).getByRole('button', { name: /eliminar/i });
+  }
+
+  async enviarResena(datos) {
+    await this.calificacion.selectOption(String(datos.rating));
+    await this.comentario.fill(datos.comment);
+    await this.publicarResena.click();
   }
 }

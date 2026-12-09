@@ -11,7 +11,7 @@
  * en el pipeline, ese nombre es el diagnostico.
  */
 import { test, expect } from '@playwright/test';
-import { resetearSistema, USUARIOS, CUPONES, PRODUCTOS } from './datos/fixtures.js';
+import { resetearSistema, USUARIOS, CUPONES, PRODUCTOS } from "../support/datos/fixtures.js";
 
 test.beforeEach(async ({ request }) => {
   await resetearSistema(request);

@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "identity": "file + SHA-256 of the complete Playwright title",
+  "variants": [
+    {
+      "variant": "CP-015-01",
+      "cp": "CP-015",
+      "file": "carro/carro.spec.js",
+      "titleSha256": "3ce0ae2256860c513b91af7c95723fff671cb594f206922bc70b56d677f97cc3",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-020-01",
+      "cp": "CP-020",
+      "file": "carro/carro.spec.js",
+      "titleSha256": "df1ecbceea05759c96dee006c3ff52886f7668e66a9f3ac49463d8fe13c6b53a",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-021-01",
+      "cp": "CP-021",
+      "file": "carro/carro.spec.js",
+      "titleSha256": "d397a82fb3319788bd9069a73e0abd6c02e7b92b737d06fbad813c0c09d9c602",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-028-01",
+      "cp": "CP-028",
+      "file": "carro/carro.spec.js",
+      "titleSha256": "cc92d8e2beea64f0c449d2c9c90842f977d07aa1a2dd28ee8feba01b8bd490c9",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-058-01",
+      "cp": "CP-058",
+      "file": "carro/carro.spec.js",
+      "titleSha256": "3f51e184e958a4b0553825fc21c1bd55125e391bb731a447a0ac894830cc3e75",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-010-01",
+      "cp": "CP-010",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "137932fdffaa8d9c9b5c5fbe853101aa40bcaa5cf8f3eb43e9bf7dd5fd8d7a8a",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-011-01",
+      "cp": "CP-011",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "60e3642c33740aa90ede64757d5b8a877b3010044336eb98c8e599539eb97cc2",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-011-02",
+      "cp": "CP-011",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "bc1f5023d5afa44b43d660fa585b263944b64fc49237773058046ad4880f0807",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-012-01",
+      "cp": "CP-012",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "662e04198efbd29fdbd0917b749630e824af8a7122e2fff62594c94f75e26247",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-013-01",
+      "cp": "CP-013",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "1aa9fcb984f1eb4a0821b3403c71ac70e0e373be34a32652defacf58772731c6",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-014-01",
+      "cp": "CP-014",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "bbceb2e052a20c5dd985fa345fa8f499b00df00182cbe082d36800c9f1131f81",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-070-01",
+      "cp": "CP-070",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "4a8a71975a270ec7028e4ff55471211b8b5e6abaa5560ecc63e0e947ca0db74d",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-070-02",
+      "cp": "CP-070",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "82bf7789cee047300ae33f484d6c9c1e15afa4895d67f1c25b12eeba84db529b",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-070-03",
+      "cp": "CP-070",
+      "file": "catalogo/catalogo.spec.js",
+      "titleSha256": "4b478399854b4161800045c3d86f6b50d84c29ca1175f12af70dc2b21421624b",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-029-01",
+      "cp": "CP-029",
+      "file": "checkout/cp-029-compra.spec.js",
+      "titleSha256": "3163415d4620e4bfa0b40065b92e361e2ab25448d7aebb0d54457a4288786b2b",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-029-02",
+      "cp": "CP-029",
+      "file": "checkout/cp-029-compra.spec.js",
+      "titleSha256": "41d568bdd2cd7e35796e28507ba05a73197c267cbb4e6e8811cd3d0d6d2d2b46",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-001-01",
+      "cp": "CP-001",
+      "file": "cuenta/cuenta.spec.js",
+      "titleSha256": "3a1c6375efd8fc4ba512a8258f4d1fba3d0ba664ef842dfa4f860d2e725436f8",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-055-01",
+      "cp": "CP-055",
+      "file": "cuenta/cuenta.spec.js",
+      "titleSha256": "141af96ebb89190c275a72c066a44377ec30bfcfc3381880523255f62600022b",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-049-01",
+      "cp": "CP-049",
+      "file": "cuenta/cuenta.spec.js",
+      "titleSha256": "bfd5fe7a46db1581fabea68de9b69f3b6b5213f5b48cfa44aa174bbf82dbc193",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-066-01",
+      "cp": "CP-066",
+      "file": "cuenta/cuenta.spec.js",
+      "titleSha256": "3ea3bbe5a04fe3aa3635b8de523b5f67fdedb32bf46d8610ea42ee26413f4ffd",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-035-01",
+      "cp": "CP-035",
+      "file": "favoritos/favoritos.spec.js",
+      "titleSha256": "f3c6eaec29c472717031721067ce3822ff640789977dbbd7573afea25ce5b8c5",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-036-01",
+      "cp": "CP-036",
+      "file": "favoritos/favoritos.spec.js",
+      "titleSha256": "eaf0c9cf11060b43ac7c480724af31dbfb7f505763e459f71fce3b64cf645d97",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-037-01",
+      "cp": "CP-037",
+      "file": "favoritos/favoritos.spec.js",
+      "titleSha256": "4e8093797c9396d6483755d44e2ab31bcab4a69f0e7ec8827f15f0912ef4f73a",
+      "level": "ui-integration-mocked"
+    },
+    {
+      "variant": "CP-038-01",
+      "cp": "CP-038",
+      "file": "favoritos/favoritos.spec.js",
+      "titleSha256": "53f3bc30997576cd129dc79f8e6e11f1127d2f3515b98f1485e32af845312bb8",
+      "level": "ui-integration-mocked"
+    },
+    {
+      "variant": "CP-039-01",
+      "cp": "CP-039",
+      "file": "favoritos/favoritos.spec.js",
+      "titleSha256": "71d13c7f7fea87b27de85e1542ecec22d0dc75994939c6580407f2d6838fedde",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-031-01",
+      "cp": "CP-031",
+      "file": "pedidos/pedidos.spec.js",
+      "titleSha256": "4bb4ca4c07e27290c2a0c1d6f40168036e1f68e1f9cdf34090149b48c6517aeb",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-034-01",
+      "cp": "CP-034",
+      "file": "pedidos/pedidos.spec.js",
+      "titleSha256": "d861a363a19ecce12d0c84c352544caab8682f9cd74275034af60753c0871ec8",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-032-01",
+      "cp": "CP-032",
+      "file": "pedidos/pedidos.spec.js",
+      "titleSha256": "e7401437dbed474ebc7f7eb5216ec2b8d22a388906f63ad900fadbb94bf319cb",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-040-01",
+      "cp": "CP-040",
+      "file": "resenas/resenas.spec.js",
+      "titleSha256": "87b6c3b5d9e1cc053a5ac389a4077b296d2bafdf6f630f9233cc620ff1303b9d",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-041-01",
+      "cp": "CP-041",
+      "file": "resenas/resenas.spec.js",
+      "titleSha256": "7378043170df44f0dffcc8020b5c844c8689607ed7219038c6a0f86298c13d50",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-046-01",
+      "cp": "CP-046",
+      "file": "resenas/resenas.spec.js",
+      "titleSha256": "e3c6443cdd7dd68a5d3f64ef480cd1da8e233767942de0aa27ce39ec3e0584a3",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-047-01",
+      "cp": "CP-047",
+      "file": "resenas/resenas.spec.js",
+      "titleSha256": "96c387c849ad4d94be7a1b0ec9ec2c5db6fb367377d53f88f4f05df7f424c6c0",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-048-01",
+      "cp": "CP-048",
+      "file": "resenas/resenas.spec.js",
+      "titleSha256": "2e5347f494cf8d569377d12fffbef6f928273f46140db62c5e942a2a3e5e342c",
+      "level": "e2e"
+    },
+    {
+      "variant": "CP-061-01",
+      "cp": "CP-061",
+      "file": "viewport/viewport.spec.js",
+      "titleSha256": "546df0c8a480432ce685b1361b9d9c2a93030699d3f4e95e90aeaaa74676f944",
+      "level": "manual-capture"
+    }
+  ]
+}

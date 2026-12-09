@@ -19,9 +19,9 @@
  * "¿que parte de esto podemos reemplazar por un doble?".
  */
 import { test, expect } from '@playwright/test';
-import { PaginaLogin } from './paginas/PaginaLogin.js';
-import { PaginaProducto } from './paginas/PaginaProducto.js';
-import { resetearSistema, USUARIOS, PRODUCTOS } from './datos/fixtures.js';
+import { PaginaLogin } from "../support/paginas/PaginaLogin.js";
+import { PaginaProducto } from "../support/paginas/PaginaProducto.js";
+import { resetearSistema, USUARIOS, PRODUCTOS } from "../support/datos/fixtures.js";
 
 test.beforeEach(async ({ request }) => {
   await resetearSistema(request);

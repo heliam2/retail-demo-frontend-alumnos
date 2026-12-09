@@ -14,6 +14,7 @@ export class PaginaCarro {
     this.resumen      = page.getByTestId('order-summary');
     this.subtotal     = page.getByTestId('cart-subtotal');
     this.descuento    = page.getByTestId('summary-discount');
+    this.iva          = this.resumen.getByText('IVA (19%)', { exact: true }).locator('..');
     this.totalTxt     = page.getByTestId('summary-total');
     this.cupon        = page.getByTestId('coupon-input');
     this.aplicarCupon_ = page.getByTestId('apply-coupon-btn');
@@ -42,4 +43,8 @@ export class PaginaCarro {
   totalLocator() {
     return this.totalTxt;
   }
+
+  fila(producto) { return this.page.getByTestId(`cart-row-${producto.id}`); }
+  cantidad(producto) { return this.fila(producto).getByTestId(`qty-input-${producto.id}`); }
+  quitar(producto) { return this.fila(producto).getByTestId(`remove-item-${producto.id}`); }
 }

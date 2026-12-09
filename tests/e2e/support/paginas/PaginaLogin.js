@@ -19,6 +19,8 @@ export class PaginaLogin {
     this.password   = page.getByTestId('password-input');
     this.enviar     = page.getByTestId('auth-submit');
     this.error      = page.getByTestId('auth-error');
+    this.nombre     = page.getByTestId('name-input');
+    this.alternar   = page.getByTestId('auth-toggle');
   }
 
   async abrir() {
@@ -50,5 +52,15 @@ export class PaginaLogin {
 
   mensajeDeError() {
     return this.error;
+  }
+
+  async registrar(cuenta) {
+    await this.abrir();
+    await this.alternar.click();
+    await this.nombre.fill(cuenta.name);
+    await this.email.fill(cuenta.email);
+    await this.password.fill(cuenta.password);
+    await this.enviar.click();
+    await this.page.waitForURL((url) => url.pathname !== '/login');
   }
 }

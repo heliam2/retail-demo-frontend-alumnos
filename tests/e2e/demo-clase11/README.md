@@ -8,27 +8,16 @@ puedas ejecutarlos y leerlos con calma después.
 
 ## Cómo correrlo
 
-Necesitas **el backend corriendo**, porque estas pruebas usan el sistema real:
+Con dependencias y navegador ya instalados, desde la carpeta del frontend:
 
-```bash
-# terminal 1 · en el repositorio del backend
-npm run dev                 # API en http://localhost:4000
-
-# terminal 2 · acá
-npm install
-npx playwright install chromium    # solo la primera vez
-npm run test:e2e
+```powershell
+node .\tests\e2e\local-v137.cjs ..\retail-demo-backend-alumnos demo-clase11
 ```
 
-El frontend lo levanta Playwright solo (`webServer` en la configuración). Si ya
-lo tienes corriendo en el 5173, lo reutiliza.
-
-```bash
-npm run test:e2e:ui         # modo interactivo, para ver paso a paso
-```
-
-Si el backend no está arriba, la primera prueba falla con un mensaje explícito
-en vez de un error críptico — eso es a propósito, y está en `datos/fixtures.js`.
+El runner prepara una API y un frontend locales aislados. Los ejemplos pueden
+reiniciar datos; no uses una API compartida. La [guía de pruebas](../../README.md)
+centraliza prerrequisitos y reportes. Los archivos reales de la matriz están
+fuera de esta carpeta, agrupados por dominio; el soporte común está en `../support/`.
 
 ---
 
@@ -51,8 +40,8 @@ vimos en clase.
 | Capa | Dónde vive acá | Qué cambio absorbe |
 |---|---|---|
 | **1 · Configuración y ambientes** | `../playwright.config.js` | Cambió la URL, el puerto, el navegador |
-| **2 · Datos de prueba** | `datos/fixtures.js` | Cambió el seed, un cupón, un SKU |
-| **3 · Acceso al sistema** | `paginas/*.js` | Cambió un `data-testid` o una ruta |
+| **2 · Datos de prueba** | `../support/datos/fixtures.js` | Cambió el seed, un cupón, un SKU |
+| **3 · Acceso al sistema** | `../support/paginas/*.js` | Cambió un `data-testid` o una ruta |
 | **4 · Acciones de negocio** | *todavía no hace falta* — ver abajo | Cambió un flujo que cruza varias pantallas |
 | **5 · Pruebas** | `*.spec.js` | Cambió **qué** queremos verificar |
 | **6 · Ejecución y reporte** | `../playwright.config.js` | Cambió cuándo o cómo se corre |
