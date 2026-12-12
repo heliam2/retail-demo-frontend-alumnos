@@ -28,7 +28,7 @@ export const DATOS = {
   ],
   precioRedondeo: 945,
   precioCheckout: 40200,
-  cotizacionCheckout: { inicial: 54728, esperada: 47838, impuesto: 7638 },
+  cotizacionCheckout: { inicial: 55648, esperada: 48642, impuesto: 8442 },
   descuentoRedondeo: '$95',
   ivaRedondeo: '$162',
   descripcion: 'Sandalias deportivas con correa ajustable y plantilla anatomica de EVA.',

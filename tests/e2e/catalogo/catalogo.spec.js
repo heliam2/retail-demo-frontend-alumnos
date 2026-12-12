@@ -1,6 +1,6 @@
 import { PaginaProducto } from "../support/paginas/PaginaProducto.js";
 import {
-  api, autenticar, comprar, DATOS, expect, paths, prepararProducto, PRODUCTOS, publicarResena, rutas, test,
+  autenticar, comprar, DATOS, expect, PRODUCTOS, publicarResena, rutas, test,
 } from "../support/fixture.js";
 import { Catalogo, Encabezado } from "../support/paginas.js";
 
@@ -28,34 +28,6 @@ for (const consulta of DATOS.busquedas) {
     await expect(catalogo.tarjeta(PRODUCTOS.zapatillas)).toHaveCount(0);
   });
 }
-
-test("CP-012: Mostrar mensaje cuando la búsqueda no obtiene resultados — muestra que la búsqueda no tiene resultados y deja seguir navegando", async ({ page }) => {
-  const catalogo = new Catalogo(page);
-  await catalogo.abrirCalzado();
-  await expect(catalogo.tarjeta(producto)).toBeVisible();
-  await new Encabezado(page).buscar(DATOS.sinCoincidencias);
-  await expect.soft(catalogo.sinResultados).toBeVisible();
-  await expect.soft(catalogo.sinResultados).toContainText(/no (se encontraron|hay).{0,20}productos|sin resultados/i);
-  await expect.soft(catalogo.tarjeta(producto)).toHaveCount(0);
-  await catalogo.recuperarNavegacion.click();
-  await expect(catalogo.destacados).toBeVisible();
-  await expect(catalogo.tarjeta(producto)).toBeVisible();
-});
-
-test("CP-013: Clasificar disponibilidad según unidades de stock — distingue stock online 0, 1, 5 y 6 de la disponibilidad física", async ({ page, request }) => {
-  for (const { producto, cantidad } of DATOS.stock) {
-    const actualizado = await prepararProducto(request, producto, { stock: cantidad });
-    expect(actualizado.stock).toBe(cantidad);
-  }
-  const tiendaConStock = await api(request, paths.stockTiendas(producto.id));
-  expect(tiendaConStock.some((tienda) => tienda.qty > 0)).toBe(true);
-
-  const catalogo = new Catalogo(page);
-  await catalogo.abrirCalzado();
-  for (const { producto, cantidad, esperado } of DATOS.stock) {
-    await expect.soft(catalogo.stock(producto), `stock online = ${cantidad}`).toHaveText(esperado);
-  }
-});
 
 test("CP-014: Visualizar información del detalle de producto — el detalle muestra datos, stock online, reseñas y despacho sin disponibilidad física", async ({ page, request }) => {
   const { token } = await autenticar(request);

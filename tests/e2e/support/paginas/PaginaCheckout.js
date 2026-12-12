@@ -2,6 +2,10 @@ export class PaginaCheckout {
   constructor(page) {
     this.page = page;
     this.resumen = page.getByTestId('order-summary');
+    this.ivaPattern = /^IVA\s*\(\s*(\d{1,3})\s*%\s*\)$/i;
+    this.ivaLabel = this.resumen.getByText(this.ivaPattern);
+    this.ivaAmount = this.ivaLabel.locator('..').locator(':scope > span').last();
+    this.envio = this.resumen.getByText('Envío', { exact: true }).locator('..').locator(':scope > span').last();
     this.total = page.getByTestId('summary-total').locator(':scope > span').last();
     this.error = page.getByTestId('checkout-error');
     this.destinatario = page.getByTestId('recipient-name-input');

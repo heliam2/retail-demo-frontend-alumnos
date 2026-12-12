@@ -17,22 +17,77 @@ test('official command reuses the isolated runner', () => {
 });
 test('official scope excludes demos and explicit CP045/074 without deleting tests', () => {
   const { OFFICIAL_CASES, OFFICIAL_FILES, parseOfficialArgs } = runner();
-  assert.equal(OFFICIAL_FILES.length, 8);
+  assert.equal(OFFICIAL_FILES.length, 9);
   assert.ok(OFFICIAL_FILES.every((file) => !/demo|admin/i.test(file)));
   assert.ok(!OFFICIAL_CASES.includes('CP-045') && !OFFICIAL_CASES.includes('CP-074'));
-  assert.ok(OFFICIAL_CASES.includes('CP-037') && OFFICIAL_CASES.includes('CP-038'));
-  assert.match(parseOfficialArgs([]).grep, /CP-029/);
+  assert.ok(OFFICIAL_CASES.includes('CP-035') && OFFICIAL_CASES.includes('CP-036'));
+  assert.match(parseOfficialArgs([]).grep, /CP-069/);
   assert.match(readFileSync(path.join(root, 'tests/e2e/resenas/resenas.spec.js'), 'utf8'), /CP-045/);
 });
 test('selectors narrow to known delivery CPs and never accept arbitrary CLI flags', () => {
   const { parseOfficialArgs } = runner();
-  assert.deepEqual(parseOfficialArgs(['--grep', 'CP-029', '--headed']).cases, ['CP-029']);
-  assert.deepEqual(parseOfficialArgs(['CP-001', 'CP-070', '--list']).cases, ['CP-001', 'CP-070']);
+  assert.deepEqual(parseOfficialArgs(['--grep', 'CP-069', '--headed']).cases, ['CP-069']);
+  assert.deepEqual(parseOfficialArgs(['CP-023', 'CP-070', '--list']).cases, ['CP-023', 'CP-070']);
   for (const args of [['--grep', 'CP-'], ['--grep', '.*'], ['CP-045'], ['CP-074'],
     ['CP-027'], ['demo-clase11'], ['--config', 'remote.js'], ['--pass-with-no-tests'],
     ['--project', 'admin'], ['--grep'], ['--grep', 'CP-029|CP-074']]) {
     assert.throws(() => parseOfficialArgs(args), /official|oficial|CP/i, args.join(' '));
   }
+});
+test('CP-012, CP-013, CP-037 and CP-038 are absent from both Playwright selection and discovery', () => {
+  const { OFFICIAL_CASES, OFFICIAL_EXCLUSIONS, MANIFEST, parseOfficialArgs } = runner();
+  assert.equal(OFFICIAL_CASES.length, 22);
+  assert.equal(MANIFEST.length, 25);
+  assert.deepEqual(new Set(MANIFEST.map(({ cp }) => cp)), new Set(OFFICIAL_CASES));
+  for (const cp of ['CP-012', 'CP-013', 'CP-037', 'CP-038']) {
+    assert.ok(OFFICIAL_EXCLUSIONS.includes(cp));
+    assert.throws(() => parseOfficialArgs(['--grep', cp]), /out of scope/i);
+    assert.throws(() => parseOfficialArgs(['--scope', 'candidatos-si', cp]), /out of scope/i);
+    assert.ok(!OFFICIAL_CASES.includes(cp));
+    assert.ok(!MANIFEST.some(row => row.cp === cp));
+    assert.throws(() => parseOfficialArgs([cp]), /out of scope/i);
+  }
+  const spec = readFileSync(path.join(root, 'tests/e2e/catalogo/catalogo.spec.js'), 'utf8');
+  assert.doesNotMatch(spec, /CP-01[23]:/);
+  const favoritos = readFileSync(path.join(root, 'tests/e2e/favoritos/favoritos.spec.js'), 'utf8');
+  assert.doesNotMatch(favoritos, /CP-03[78]:/);
+  for (const cp of ['CP-035', 'CP-036', 'CP-039']) assert.deepEqual(parseOfficialArgs([cp]).cases, [cp]);
+});
+test('CP-047 is excluded from Playwright selection and review discovery', () => {
+  const { OFFICIAL_CASES, OFFICIAL_EXCLUSIONS, MANIFEST, parseOfficialArgs } = runner();
+  assert.ok(OFFICIAL_EXCLUSIONS.includes('CP-047'));
+  assert.ok(!OFFICIAL_CASES.includes('CP-047'));
+  assert.ok(!MANIFEST.some(({ cp }) => cp === 'CP-047'));
+  for (const args of [['CP-047'], ['--grep', 'CP-047'], ['--scope', 'candidatos-si', 'CP-047']]) {
+    assert.throws(() => parseOfficialArgs(args), /out of scope/i);
+  }
+  const spec = readFileSync(path.join(root, 'tests/e2e/resenas/resenas.spec.js'), 'utf8');
+  assert.doesNotMatch(spec, /CP-047:/);
+  assert.match(spec, /CP-048:/);
+});
+
+test('CP-031 is replaced by a single supplemental checkout VAT case', () => {
+  const { MANIFEST, parseOfficialArgs } = runner();
+  assert.throws(() => parseOfficialArgs(['CP-031']), /out of scope/i);
+  assert.ok(!MANIFEST.some(row => row.cp === 'CP-031'));
+  assert.doesNotMatch(readFileSync(path.join(root, 'tests/e2e/pedidos/pedidos.spec.js'), 'utf8'), /CP-031:/);
+  assert.deepEqual(parseOfficialArgs(['CP-023']).cases, ['CP-023']);
+  assert.deepEqual(MANIFEST.filter(row => row.cp === 'CP-023').map(row => row.variant), ['CP-023-01']);
+});
+test('four Excel cases are removed from Playwright, with a single new shipping case', () => {
+  const { OFFICIAL_CASES, MANIFEST, parseOfficialArgs } = runner();
+  const removed = ['CP-001', 'CP-029', 'CP-041', 'CP-055'];
+  for (const cp of removed) {
+    assert.ok(!OFFICIAL_CASES.includes(cp));
+    assert.ok(!MANIFEST.some(row => row.cp === cp));
+    assert.throws(() => parseOfficialArgs([cp]), /out of scope/i);
+  }
+  for (const file of ['cuenta/cuenta.spec.js', 'resenas/resenas.spec.js']) {
+    assert.doesNotMatch(readFileSync(path.join(root, 'tests/e2e', file), 'utf8'), /CP-(?:001|029|041|055):/);
+  }
+  assert.ok(!require('node:fs').existsSync(path.join(root, 'tests/e2e/checkout/cp-029-compra.spec.js')));
+  assert.deepEqual(parseOfficialArgs(['CP-069']).cases, ['CP-069']);
+  assert.deepEqual(MANIFEST.filter(row => row.cp === 'CP-069').map(row => row.variant), ['CP-069-01']);
 });
 test('child environment does not inherit secrets, remote URLs or injected Node options', () => {
   const env = runner().safeEnvironment({ Path: 'tools', SystemRoot: 'C:\\Windows',
@@ -71,7 +126,7 @@ test('safe report whitelist drops bodies, tokens, steps, paths and attachments',
   runner();
   const Reporter = require('../e2e/oficial-reporter.cjs');
   const reporter = new Reporter();
-  const spec = { id: 'private', title: 'CP-037: secret-password', location: {
+  const spec = { id: 'private', title: 'CP-035: secret-password', location: {
     file: path.join(root, 'tests/e2e/favoritos/favoritos.spec.js'), line: 12, column: 3 } };
   reporter.onBegin({}, { allTests: () => [spec] });
   reporter.onTestEnd(spec, { status: 'failed', duration: 20, errors: [{ message: 'token secret-password' }],
@@ -79,7 +134,7 @@ test('safe report whitelist drops bodies, tokens, steps, paths and attachments',
   const report = reporter.summary('failed');
   const serialized = JSON.stringify(report);
   assert.doesNotMatch(serialized, /secret-password|private|C:\\\\|attachments|stdout|steps/);
-  assert.equal(report.tests[0].level, 'ui-integration-mocked');
+  assert.equal(report.tests[0].level, 'e2e');
   assert.equal(report.selected, 1);
   assert.equal(report.executed, 1);
 });
@@ -123,12 +178,12 @@ test('frozen exact variant identities reject missing, renamed and malformed disc
   assert.equal(validateManifest(manifest, runner().OFFICIAL_CASES).valid, true);
   assert.equal(validateManifest(manifest.slice(1), runner().OFFICIAL_CASES).valid, false);
   assert.equal(validateManifest(manifest.slice(1), runner().OFFICIAL_CASES).missing.length, 1);
-  const cp029 = manifest.filter((row) => row.cp === 'CP-029');
-  assert.equal(cp029.length, 2);
-  assert.equal(validateManifest(cp029, ['CP-029']).valid, true);
-  assert.equal(validateManifest(cp029.slice(1), ['CP-029']).valid, false);
-  assert.equal(validateManifest([{ ...cp029[0], titleSha256: 'renamed' }, cp029[1]], ['CP-029']).valid, false);
-  assert.equal(validateManifest([...cp029, cp029[0]], ['CP-029']).valid, false);
+  const cp011 = manifest.filter((row) => row.cp === 'CP-011');
+  assert.equal(cp011.length, 2);
+  assert.equal(validateManifest(cp011, ['CP-011']).valid, true);
+  assert.equal(validateManifest(cp011.slice(1), ['CP-011']).valid, false);
+  assert.equal(validateManifest([{ ...cp011[0], titleSha256: 'renamed' }, cp011[1]], ['CP-011']).valid, false);
+  assert.equal(validateManifest([...cp011, cp011[0]], ['CP-011']).valid, false);
 });
 test('completeness block is exit two, not success or a product failure', () => {
   assert.equal(runner().officialExitCode(0, { selected: 33, executed: 33, status: 'blocked' }, false), 2);

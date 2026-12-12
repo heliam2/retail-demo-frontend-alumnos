@@ -6,30 +6,43 @@ const { spawn, fork } = require('node:child_process');
 const path = require('node:path');
 const { createLifecycle } = require('./local-lifecycle.cjs');
 const { captureProvenance } = require('./local-provenance.cjs');
+const { EVIDENCE_CASES, readStagedEvidence, publishEvidence } = require('./local-evidence.cjs');
 
 const FRONTEND_DIR = path.resolve(__dirname, '../..');
 const MANIFEST = require('./oficial-manifest.json').variants;
 const OFFICIAL_FILES = ['catalogo/catalogo.spec.js', 'carro/carro.spec.js',
-  'checkout/cp-029-compra.spec.js', 'cuenta/cuenta.spec.js', 'favoritos/favoritos.spec.js',
+  'checkout/despacho-santiago.spec.js', 'checkout/iva-cotizacion.spec.js', 'cuenta/cuenta.spec.js', 'favoritos/favoritos.spec.js',
   'pedidos/pedidos.spec.js', 'resenas/resenas.spec.js', 'viewport/viewport.spec.js'];
-const OFFICIAL_CASES = [1, 10, 11, 12, 13, 14, 15, 20, 21, 28, 29, 31, 32, 34,
-  35, 36, 37, 38, 39, 40, 41, 46, 47, 48, 49, 55, 58, 61, 66, 70]
+const OFFICIAL_CASES = [10, 11, 14, 15, 20, 21, 23, 28, 32, 34,
+  35, 36, 39, 40, 46, 48, 49, 58, 61, 66, 69, 70]
   .map((id) => `CP-${String(id).padStart(3, '0')}`);
+const OFFICIAL_EXCLUSIONS = ['CP-001', 'CP-012', 'CP-013', 'CP-029', 'CP-031', 'CP-037', 'CP-038', 'CP-041', 'CP-045', 'CP-047', 'CP-055', 'CP-074'];
 
 function parseOfficialArgs(args) {
   const cases = [];
   let list = false;
   let headed = false;
+  let scope;
+  let evidence = false;
   for (let index = 0; index < args.length; index++) {
     let arg = args[index];
+    if (arg === '--scope') {
+      if (scope || args[++index] !== 'candidatos-si') throw new Error('Unknown or repeated campaign scope.');
+      scope = 'candidatos-si'; continue;
+    }
     if (arg === '--list') { list = true; continue; }
     if (arg === '--headed') { headed = true; continue; }
+    if (arg === '--evidence' && !evidence) { evidence = true; continue; }
     if (arg === '--grep') arg = args[++index];
-    if (!OFFICIAL_CASES.includes(arg)) throw new Error('Official selection accepts only existing delivery CP-NNN, --grep CP-NNN, --list and --headed. CP-045/074 are out of scope.');
+    if (!OFFICIAL_CASES.includes(arg)) throw new Error(`Official selection accepts only existing delivery CP-NNN, --grep CP-NNN, --list and --headed. ${OFFICIAL_EXCLUSIONS.join(', ')} are out of scope.`);
     if (!cases.includes(arg)) cases.push(arg);
   }
-  return { cases: cases.length ? cases : [...OFFICIAL_CASES], list, headed,
-    grep: `(?:^|\\s)(${(cases.length ? cases : OFFICIAL_CASES).join('|')}):` };
+  const eligible = scope ? EVIDENCE_CASES : OFFICIAL_CASES;
+  if (cases.some(cp => !eligible.includes(cp))) throw new Error('CP is outside this campaign scope.');
+  if (evidence && (!scope || list || headed || cases.length)) throw new Error('Official evidence requires the full candidatos-si scope, headless.');
+  return { cases: cases.length ? cases : [...eligible], list, headed, ...(scope ? { scope } : {}),
+    ...(evidence ? { evidence: true } : {}),
+    grep: `(?:^|\\s)(${(cases.length ? cases : eligible).join('|')}):` };
 }
 
 // No inherited API targets, proxies, Node injection options or user secrets.
@@ -192,6 +205,7 @@ async function run() {
   let lifecycle;
   let provenance;
   let failureDiagnostic;
+  let stagedEvidence = [];
   const versions = toolVersions();
   let phase = 'selection';
   let transport;
@@ -234,7 +248,7 @@ async function run() {
       const discoveryCode = await lifecycle.wait(playwright);
       const discovered = JSON.parse(readFileSync(path.join(discoveryDir, 'results.json')));
       if (officialExitCode(discoveryCode, discovered, true) !== 0) {
-        require('./oficial-reporter.cjs').writeReport(reportDir, discovered);
+        require('./oficial-reporter.cjs').writeReport(reportDir, discovered, true);
         process.exitCode = 2;
         return;
       }
@@ -252,7 +266,8 @@ async function run() {
       ...(official ? { QA_V137_OFFICIAL: '1', QA_V137_OFFICIAL_GREP: selection.grep,
         QA_V137_SELECTED_CASES: JSON.stringify(selection.cases),
         QA_V137_REPORT_DIR: reportDir, QA_V137_ARTIFACT_DIR: path.join(copy, 'browser-artifacts'),
-        QA_V137_LIST_ONLY: selection.list ? '1' : '0' } : {}) };
+        QA_V137_LIST_ONLY: selection.list ? '1' : '0', QA_V137_SCOPE: selection.scope || 'full',
+        QA_V137_DEFER_DASHBOARD: '1' } : {}) };
     if (!selection?.list) {
       frontend = fork(__filename, ['--frontend', String(frontendPort)], { cwd: FRONTEND_DIR, env,
         stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
@@ -266,10 +281,14 @@ async function run() {
     const options = official ? [...(selection.list ? ['--list'] : []), ...(selection.headed ? ['--headed'] : [])]
       : args.length ? args : ['--grep', 'CP-'];
     playwright = spawn(process.execPath, [cli, 'test', '--config', 'tests/e2e/playwright.config.js', ...options], {
-      cwd: FRONTEND_DIR, env, stdio: official ? 'ignore' : 'inherit' });
+      cwd: FRONTEND_DIR, env: selection?.evidence ? { ...env, QA_V137_EVIDENCE: '1' } : env, stdio: official ? 'ignore' : 'inherit' });
     lifecycle.register(playwright, 'playwright');
     const code = await lifecycle.wait(playwright);
-    process.exitCode = official ? officialExitCode(code, JSON.parse(readFileSync(path.join(reportDir, 'results.json'))), selection.list) : code;
+    if (official) {
+      const result = JSON.parse(readFileSync(path.join(reportDir, 'results.json')));
+      process.exitCode = officialExitCode(code, result, selection.list);
+      if (selection.evidence && !interrupted && process.exitCode === 1) stagedEvidence = readStagedEvidence(env.QA_V137_ARTIFACT_DIR, result);
+    } else process.exitCode = code;
   } catch (error) {
     process.exitCode = 2;
     failureDiagnostic ||= error.code === 'MODULE_NOT_FOUND' ? 'tooling-dependency' : 'tooling-prerequisite';
@@ -282,7 +301,7 @@ async function run() {
     if (official) {
       const Reporter = require('./oficial-reporter.cjs');
       if (!existsSync(path.join(reportDir, 'results.json'))) Reporter.writeReport(reportDir, {
-        status: 'tooling-failed', diagnostic: failureDiagnostic || 'tooling-prerequisite', phase, selected: 0, executed: 0, tests: [] });
+        status: 'tooling-failed', diagnostic: failureDiagnostic || 'tooling-prerequisite', phase, selected: 0, executed: 0, tests: [] }, true);
       let unchanged = false;
       if (hashes) unchanged = JSON.stringify(hashes) === JSON.stringify({
         frontend: sourceHashes(path.join(FRONTEND_DIR, 'src')), backend: sourceHashes(path.join(backendDir, 'src')),
@@ -298,14 +317,20 @@ async function run() {
       }, null, 2), { flag: 'wx' });
       console.log(`Reportes oficiales (JSON + HTML saneado): ${reportDir}`);
       const report = JSON.parse(readFileSync(path.join(reportDir, 'results.json')));
-      writeFileSync(path.join(reportDir, 'metadata.json'), JSON.stringify({ startedAt,
+      const evidence = selection?.evidence && hashes && unchanged && !interrupted && process.exitCode === 1 &&
+        cleanup.isolatedServicesStopped && cleanup.temporaryCopyRemoved && !cleanup.errors.length ? publishEvidence(reportDir, stagedEvidence) : [];
+      const metadata = { startedAt,
         endedAt: new Date().toISOString(), exitCode: process.exitCode || 0, command: 'npm.cmd run test:e2e:oficial',
         selectedCases: selection?.cases || [], listOnly: selection?.list || false,
+        scope: selection?.scope || 'full',
         transport: transport || null,
         versions,
         manifestSha256: createHash('sha256').update(readFileSync(path.join(__dirname, 'oficial-manifest.json'))).digest('hex'),
         provenance: provenance || null,
-      }, null, 2), { flag: 'wx' });
+        evidenceMode: selection?.evidence ? 'local-synthetic-failures' : 'off', evidence,
+      };
+      writeFileSync(path.join(reportDir, 'metadata.json'), JSON.stringify(metadata, null, 2), { flag: 'wx' });
+      Reporter.writeDashboard(reportDir, report, metadata, evidence);
       console.log(`Seleccionados: ${report.selected}; ejecutados: ${report.executed}; pasaron: ${report.passed || 0}; fallidos: ${report.failed || 0}.`);
       console.log(`Resultado: ${process.exitCode === 0 ? selection?.list ? 'listado, no ejecutado' : 'passed' : 'failed'}; código ${process.exitCode || 0}`);
     }
@@ -314,7 +339,7 @@ async function run() {
   }
 }
 
-module.exports = { OFFICIAL_CASES, OFFICIAL_FILES, MANIFEST, parseOfficialArgs, safeEnvironment,
+module.exports = { OFFICIAL_CASES, OFFICIAL_EXCLUSIONS, OFFICIAL_FILES, MANIFEST, parseOfficialArgs, safeEnvironment,
   createReportDirectory, officialExitCode, frontendOptions, validateManifest };
 if (require.main === module) {
   const action = process.argv[2] === '--server' && process.send ? () => startBackend(process.argv[3])

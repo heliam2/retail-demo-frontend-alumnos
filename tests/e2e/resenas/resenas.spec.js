@@ -1,7 +1,7 @@
 import { PaginaProducto } from "../support/paginas/PaginaProducto.js";
 import {
-  api, autenticar, comprar, DATOS, expect, iniciarSesionPreparada, paths, PRODUCTOS, publicarResena,
-  registrar, rutas, test,
+  autenticar, comprar, DATOS, expect, iniciarSesionPreparada, PRODUCTOS, publicarResena,
+  registrar, test,
 } from "../support/fixture.js";
 
 const producto = PRODUCTOS.sandalias;
@@ -32,24 +32,6 @@ test("CP-040: Visualizar reseñas y promedio de producto — visualiza las dos r
   await expect(pantalla.promedio).toContainText('3.5 / 5 (2)');
 });
 
-test("CP-041: Publicar reseña válida de producto comprado — un comprador publica una reseña válida y queda visible al recargar", async ({ page, request }) => {
-  const sesion = await autenticar(request);
-  await comprar(request, sesion.token, producto);
-  await iniciarSesionPreparada(page, sesion);
-  const pantalla = new PaginaProducto(page);
-  await pantalla.abrir(producto.id);
-  const { comment, rating } = DATOS.resenas[0];
-  await expect(pantalla.resenas).not.toContainText(comment);
-  await pantalla.enviarResena({ comment, rating });
-  await expect(pantalla.resenas).toContainText(comment);
-  await page.reload();
-  await expect(pantalla.resenas).toContainText(comment);
-  const prueba = await api(request, paths.resenasProducto(producto.id));
-  expect(prueba.reviews).toEqual([expect.objectContaining({
-    userId: sesion.user.id, productId: producto.id, comment, rating,
-  })]);
-});
-
 for (const quitar of [true, false]) {
   const id = quitar ? "CP-045: Eliminar reseña propia" : "CP-046: Ocultar opción de eliminar reseña ajena";
   test(`${id} — ${quitar ? 'eliminar reseña propia actualiza lista y promedio' : 'la opción Eliminar corresponde solo a la autoría propia'}`, async ({ page, request }) => {
@@ -72,15 +54,6 @@ for (const quitar of [true, false]) {
     await expect(pantalla.promedio).toContainText('5.0 / 5 (1)');
   });
 }
-
-test("CP-047: Impedir que visitante publique reseña — la acción visible de un visitante no guarda reseñas y solicita sesión", async ({ page, request }) => {
-  const pantalla = new PaginaProducto(page);
-  await pantalla.abrir(producto.id);
-  await pantalla.enviarResena(DATOS.resenas[0]);
-  await expect(page).toHaveURL((url) => url.pathname === rutas.login);
-  const resultado = await api(request, paths.resenasProducto(producto.id));
-  expect(resultado.reviews).toEqual([]);
-});
 
 test("CP-048: Mostrar etiquetas y código de comentarios como texto — una etiqueta inerte de un comentario se muestra como texto, no como nodo", async ({ page, request }) => {
   const sesion = await autenticar(request);

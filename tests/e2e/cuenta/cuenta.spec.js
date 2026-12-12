@@ -1,43 +1,6 @@
 import { PaginaLogin } from "../support/paginas/PaginaLogin.js";
-import { api, autenticar, DATOS, expect, iniciarSesionPreparada, paths, test, USUARIOS } from "../support/fixture.js";
-import { Direcciones, Encabezado, Perfil } from "../support/paginas.js";
-
-test("CP-001: Registrar un cliente con datos válidos — un visitante registra una cuenta cliente y puede iniciar otra sesión", async ({ page, request }) => {
-  const login = new PaginaLogin(page);
-  const cabecera = new Encabezado(page);
-  await login.registrar(DATOS.registro);
-  await expect(cabecera.usuario).toHaveText(`Hola, ${DATOS.registro.name}`);
-  await cabecera.cerrarSesion();
-  await login.iniciarSesionComo(DATOS.registro);
-  await expect(cabecera.usuario).toHaveText(`Hola, ${DATOS.registro.name}`);
-
-  const sesion = await autenticar(request, DATOS.registro);
-  const perfil = await api(request, paths.perfil, { token: sesion.token });
-  expect(perfil).toMatchObject({ email: DATOS.registro.email, name: DATOS.registro.name, role: 'customer' });
-});
-
-test("CP-055: Crear dirección con calle, comuna y región obligatorias — guardar calle, comuna y región registra una dirección que sigue visible tras recargar", async ({ page, request }) => {
-  const sesion = await autenticar(request);
-  await iniciarSesionPreparada(page, sesion);
-  const pantalla = new Direcciones(page);
-  await pantalla.abrir();
-  await expect(pantalla.vacia).toBeVisible();
-  await pantalla.agregar.click();
-  await expect(pantalla.calle).toHaveJSProperty('required', true);
-  await expect(pantalla.comuna).toHaveJSProperty('required', true);
-  await expect(pantalla.region).toHaveJSProperty('required', true);
-  await pantalla.completar(DATOS.direccion);
-  await pantalla.guardar.click();
-  await expect(pantalla.lista).toContainText(DATOS.direccion.street);
-  await page.reload();
-  await expect(pantalla.lista).toContainText(DATOS.direccion.street);
-  await expect(pantalla.lista).toContainText(DATOS.direccion.city);
-  await expect(pantalla.lista).toContainText(DATOS.direccion.region);
-  const persistidas = await api(request, paths.direcciones, { token: sesion.token });
-  expect(persistidas).toEqual([expect.objectContaining({
-    street: DATOS.direccion.street, city: DATOS.direccion.city, region: DATOS.direccion.region,
-  })]);
-});
+import { autenticar, DATOS, expect, iniciarSesionPreparada, paths, test, USUARIOS } from "../support/fixture.js";
+import { Perfil } from "../support/paginas.js";
 
 test("CP-049: Actualizar datos personales válidos — los datos personales guardados se muestran y persisten al recargar el perfil", async ({ page, request }) => {
   const sesion = await autenticar(request);

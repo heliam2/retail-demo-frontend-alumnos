@@ -7,6 +7,7 @@
  */
 import { defineConfig, devices } from '@playwright/test';
 import localRunner from './local-v137.cjs';
+import localEvidence from './local-evidence.cjs';
 
 const FRONTEND = process.env.BASE_URL || 'http://localhost:5173';
 const OFFICIAL = process.env.QA_V137_OFFICIAL === '1';
@@ -14,6 +15,7 @@ const { OFFICIAL_FILES } = localRunner;
 const MANAGED_LOCAL = process.env.QA_V137_LOCAL_RUNNER === '1';
 const LOCAL_PORT = MANAGED_LOCAL && /^http:\/\/127\.0\.0\.1:(\d{1,5})$/.exec(FRONTEND)?.[1];
 if (MANAGED_LOCAL && !LOCAL_PORT) throw new Error('El ejecutor local requiere BASE_URL IPv4 loopback con puerto.');
+const EVIDENCE = localEvidence.evidenceEnabled(process.env);
 
 export default defineConfig({
   testDir: '.',
@@ -53,8 +55,8 @@ export default defineConfig({
     // Evidencia automatica cuando algo falla: es lo que hace que un fallo
     // se diagnostique sin volver a reproducirlo a mano.
     trace: OFFICIAL ? 'off' : 'retain-on-failure',
-    screenshot: OFFICIAL ? 'off' : 'only-on-failure',
-    video: OFFICIAL ? 'off' : 'retain-on-failure',
+    screenshot: OFFICIAL && !EVIDENCE ? 'off' : 'only-on-failure',
+    video: EVIDENCE ? { mode: 'retain-on-failure', size: { width: 960, height: 540 } } : OFFICIAL ? 'off' : 'retain-on-failure',
   },
 
   projects: [

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test:e2e": "node tests/e2e/local-v137.cjs --official",
     "test:e2e:oficial": "node tests/e2e/local-v137.cjs --official",
+    "test:entrega": "node tests/e2e/local-v137.cjs --official --scope candidatos-si",
     "test:harness": "node --test tests/harness/*.test.cjs",
     "test:e2e:demo": "node tests/e2e/local-v137.cjs ../retail-demo-backend-alumnos demo-clase11",
     "test:e2e:ui": "node tests/e2e/local-v137.cjs ../retail-demo-backend-alumnos --ui"

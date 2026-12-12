@@ -3,14 +3,30 @@
 const { writeFileSync } = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { OFFICIAL_CASES, OFFICIAL_FILES, MANIFEST, validateManifest } = require('./local-v137.cjs');
+const { OFFICIAL_CASES, OFFICIAL_EXCLUSIONS, OFFICIAL_FILES, MANIFEST, validateManifest } = require('./local-v137.cjs');
+const { renderDashboard } = require('./oficial-dashboard.cjs');
+const { evidenceEnabled, describeAttachments, indexName } = require('./local-evidence.cjs');
 const root = path.resolve(__dirname);
-const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[char]);
+
+function readComparison(annotations, type, project) {
+  const description = annotations?.find(item => item.type === type)?.description;
+  if (typeof description !== 'string' || description.length > 160) return;
+  try { return project(JSON.parse(description)); }
+  catch { /* Reject malformed evidence instead of retaining its raw contents. */ }
+}
+const clpAmount = value => Number.isSafeInteger(value) && value >= 0 && value <= 100_000_000;
+const readVatComparison = annotations => readComparison(annotations, 'vat-comparison', ({ taxableBase, shownRate, quotedTax }) => {
+  if ([taxableBase, quotedTax].every(clpAmount) && taxableBase > 0 &&
+      Number.isSafeInteger(shownRate) && shownRate >= 0 && shownRate <= 100) return { taxableBase, shownRate, quotedTax };
+});
+const readShippingComparison = annotations => readComparison(annotations, 'shipping-comparison', ({ destination, subtotal, expected, displayed, quoted }) => {
+  if (destination === 'Santiago' && [subtotal, expected, displayed, quoted].every(clpAmount)) {
+    return { destination, subtotal, expected, displayed, quoted };
+  }
+});
 
 class OfficialReporter {
-  constructor() { this.rows = new Map(); this.toolingError = false; }
+  constructor() { this.rows = new Map(); this.toolingError = false; this.visual = []; }
   onBegin(_config, suite) {
     const identities = [];
     for (const [index, test] of suite.allTests().entries()) {
@@ -21,8 +37,8 @@ class OfficialReporter {
       if (!OFFICIAL_CASES.includes(cp) || !OFFICIAL_FILES.includes(file)) continue;
       const identity = MANIFEST.find((row) => row.file === file && row.titleSha256 === titleSha256);
       this.rows.set(test.id, { scenario: index + 1, variant: identity?.variant || 'unrecognized', cp, file, line: test.location.line,
-        column: test.location.column, level: ['CP-037', 'CP-038'].includes(cp)
-          ? 'ui-integration-mocked' : cp === 'CP-061' ? 'manual-capture' : 'e2e',
+        column: test.location.column, level: cp === 'CP-061' ? 'manual-capture' : 'e2e',
+        tool: 'Playwright', ...(identity?.riskTrace ? { riskTrace: identity.riskTrace } : {}),
         status: 'not-run', durationMs: 0 });
     }
     let cases;
@@ -35,6 +51,14 @@ class OfficialReporter {
     const row = this.rows.get(test.id);
     row.status = result.status;
     row.durationMs = result.duration;
+    if (row.variant === 'CP-023-01' && this.completeness.valid) {
+      const vatComparison = readVatComparison(result.annotations);
+      if (vatComparison) row.vatComparison = vatComparison;
+    }
+    if (row.variant === 'CP-069-01' && this.completeness.valid) {
+      const shippingComparison = readShippingComparison(result.annotations);
+      if (shippingComparison) row.shippingComparison = shippingComparison;
+    }
     // Error details may contain a response, DOM, token or input value. Do not copy them.
     if (result.status !== 'passed') {
       const errors = (result.errors || []).map((error) => error.message || '').join('\n');
@@ -42,6 +66,9 @@ class OfficialReporter {
         ? 'tooling-browser' : /ECONNREFUSED|ENOTFOUND|ERR_CONNECTION_REFUSED/.test(errors)
           ? 'tooling-connectivity' : result.status === 'timedOut' ? 'test-timeout'
             : /expect\(|AssertionError/.test(errors) ? 'assertion' : 'test-error';
+    }
+    if (row.status === 'failed' && row.diagnostic === 'assertion' && this.completeness.valid && evidenceEnabled(process.env)) {
+      this.visual.push(...describeAttachments(row.variant, result.attachments || [], process.env.QA_V137_ARTIFACT_DIR));
     }
     console.log(`${row.cp} [${row.scenario}] ${row.status} (${row.level}) ${row.file}:${row.line}`);
   }
@@ -53,23 +80,22 @@ class OfficialReporter {
       executed: tests.filter((row) => !['not-run', 'skipped'].includes(row.status)).length,
       passed: tests.filter((row) => row.status === 'passed').length,
       failed: tests.filter((row) => ['failed', 'timedOut', 'interrupted'].includes(row.status)).length,
-      excluded: ['demo-clase11', 'CP-045', 'CP-074'],
+      excluded: ['demo-clase11', ...OFFICIAL_EXCLUSIONS],
       approval: 'Execution is not business approval; CP-061 requires manual review. Mocked scenarios are not full E2E.', tests };
   }
   onEnd(result) {
+    if (evidenceEnabled(process.env)) writeFileSync(path.join(process.env.QA_V137_ARTIFACT_DIR, indexName),
+      JSON.stringify(this.visual), { flag: 'wx', mode: 0o600 });
     OfficialReporter.writeReport(process.env.QA_V137_REPORT_DIR,
-      this.summary(process.env.QA_V137_LIST_ONLY === '1' && result.status === 'passed' ? 'listed' : result.status));
+      this.summary(process.env.QA_V137_LIST_ONLY === '1' && result.status === 'passed' ? 'listed' : result.status),
+      process.env.QA_V137_DEFER_DASHBOARD === '1');
   }
-  static writeReport(directory, report) {
+  static writeReport(directory, report, deferDashboard = false) {
     writeFileSync(path.join(directory, 'results.json'), JSON.stringify(report, null, 2), { flag: 'wx' });
-    const rows = report.tests.map((row) => `<tr>${[row.scenario, row.cp, row.level, row.status,
-      `${row.file}:${row.line}`, row.durationMs].map((cell) => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('\n');
-    writeFileSync(path.join(directory, 'index.html'), `<!doctype html><html lang="en"><meta charset="utf-8">
-<title>QA Retail official run</title><style>body{font:16px system-ui;margin:2rem}td,th{padding:.5rem;border:1px solid #bbb}table{border-collapse:collapse}</style>
-<h1>QA Retail: ${escape(report.status)}</h1><p>Selected: ${report.selected}; executed: ${report.executed}.</p>
-<p>Safe summary, NOT native Playwright HTML. No credentials, request bodies, steps, recordings or raw error messages retained.</p>
-<p>Execution is not business approval. CP-037/038 use a mocked response. CP-061 still needs manual review.</p>
-<table><tr><th>Scenario</th><th>CP</th><th>Level</th><th>Status</th><th>Source</th><th>ms</th></tr>${rows}</table></html>`, { flag: 'wx' });
+    if (!deferDashboard) OfficialReporter.writeDashboard(directory, report);
+  }
+  static writeDashboard(directory, report, metadata, evidence) {
+    writeFileSync(path.join(directory, 'index.html'), renderDashboard(report, metadata, evidence), { flag: 'wx' });
   }
 }
 module.exports = OfficialReporter;
