@@ -1,0 +1,57 @@
+{
+  "sourceRunId": "2026-12-12T04-29-14-942Z-53cc731b-a903-405f-9554-c10670950752",
+  "startedAt": "2026-12-12T04:29:14.950Z",
+  "endedAt": "2026-12-12T04:29:32.485Z",
+  "command": "npm.cmd run test:entrega -- --evidence --native-html",
+  "versions": {
+    "node": "v22.20.0",
+    "playwright": "1.65.1",
+    "vite": "5.4.21"
+  },
+  "frontendInput": {
+    "commit": "970a241c067465685b5b6fbef21631fba742f5a6",
+    "dirty": true
+  },
+  "inputFingerprintSha256": "0d5393dd024b6751d9ea3ce2c61163d2e97598b94d28c5672bb5dfe10966ba11",
+  "publishedHtmlSha256": "285022273503a3d904ed14bcc9805e133d8daf35e384d483c294338c51ce5fb6",
+  "tests": [
+    {
+      "variant": "CP-069-01",
+      "result": "failed"
+    },
+    {
+      "variant": "CP-023-01",
+      "result": "failed"
+    }
+  ],
+  "evidence": [
+    {
+      "variant": "CP-069-01",
+      "kind": "png",
+      "path": "data/a2ac3ecc29e4bde483d788e532892f51ce5407cd.png",
+      "bytes": 47070,
+      "sha256": "88c5093fcd826b17221632556603afc1f59541a5d0cd68ecdf7bc3a11220da99"
+    },
+    {
+      "variant": "CP-069-01",
+      "kind": "webm",
+      "path": "data/a1ef0306c8053726a6c4898a4088ff1dee512c10.webm",
+      "bytes": 512007,
+      "sha256": "277e41ad58fd2238dc60f82619699e6b7a68028db80002eaf46c8cf99cda81b6"
+    },
+    {
+      "variant": "CP-023-01",
+      "kind": "png",
+      "path": "data/30a490c573aaf820c117ba5d76ed5906b7876d60.png",
+      "bytes": 47126,
+      "sha256": "b6101f21f885e1f395e54e33beeeb9b1f074f818781bb91ac8ef014e15c198e1"
+    },
+    {
+      "variant": "CP-023-01",
+      "kind": "webm",
+      "path": "data/d9b95d22af975443a11ac70ec8a0c149bdd410bc.webm",
+      "bytes": 226365,
+      "sha256": "2ffd05b72932b2983002b87b3bcc496f5d3c089aa1dc8d283cfb3741a7042295"
+    }
+  ]
+}
