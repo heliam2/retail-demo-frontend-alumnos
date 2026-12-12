@@ -77,4 +77,13 @@ function publishEvidence(reportDir, files) {
   });
 }
 
-module.exports = { EVIDENCE_CASES, indexName, evidenceEnabled, describeAttachments, readStagedEvidence, publishEvidence };
+function missingFailureEvidence(report, evidence) {
+  return report.tests.filter(row => row.status === 'failed' && row.diagnostic === 'assertion' &&
+    /^CP-\d{3}-\d{2}$/.test(row.variant) && EVIDENCE_CASES.includes(row.variant.slice(0, 6)))
+    .flatMap(({ variant }) => Object.keys(types)
+      .filter(type => !evidence.some(file => file.variant === variant && file.type === type))
+      .map(type => ({ variant, type })));
+}
+
+module.exports = { EVIDENCE_CASES, indexName, evidenceEnabled, describeAttachments, readStagedEvidence, publishEvidence,
+  missingFailureEvidence };

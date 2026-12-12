@@ -8,6 +8,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import localRunner from './local-v137.cjs';
 import localEvidence from './local-evidence.cjs';
+import localNativeHtml from './local-native-html.cjs';
 
 const FRONTEND = process.env.BASE_URL || 'http://localhost:5173';
 const OFFICIAL = process.env.QA_V137_OFFICIAL === '1';
@@ -16,10 +17,11 @@ const MANAGED_LOCAL = process.env.QA_V137_LOCAL_RUNNER === '1';
 const LOCAL_PORT = MANAGED_LOCAL && /^http:\/\/127\.0\.0\.1:(\d{1,5})$/.exec(FRONTEND)?.[1];
 if (MANAGED_LOCAL && !LOCAL_PORT) throw new Error('El ejecutor local requiere BASE_URL IPv4 loopback con puerto.');
 const EVIDENCE = localEvidence.evidenceEnabled(process.env);
+const NATIVE_HTML = localNativeHtml.nativeHtmlReporter(process.env, EVIDENCE);
 
 export default defineConfig({
   testDir: '.',
-  testMatch: OFFICIAL ? OFFICIAL_FILES : undefined,
+  testMatch: OFFICIAL_FILES,
   grep: OFFICIAL ? new RegExp(process.env.QA_V137_OFFICIAL_GREP) : undefined,
   outputDir: OFFICIAL ? process.env.QA_V137_ARTIFACT_DIR : undefined,
   timeout: 30_000,
@@ -45,7 +47,8 @@ export default defineConfig({
   forbidOnly: OFFICIAL || !!process.env.CI,
   retries: 0,   // a proposito: queremos VER la intermitencia, no esconderla
 
-  reporter: OFFICIAL ? [['./oficial-reporter.cjs']] : [['list'], ['html', { outputFolder: '../../playwright-report/docente', open: 'never' }]],
+  reporter: OFFICIAL ? [['./oficial-reporter.cjs'], ...(NATIVE_HTML ? [NATIVE_HTML] : [])]
+    : [['list'], ['html', { outputFolder: '../../playwright-report/docente', open: 'never' }]],
 
   use: {
     baseURL: FRONTEND,

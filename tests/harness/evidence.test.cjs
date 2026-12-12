@@ -5,7 +5,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { MANIFEST } = require('../e2e/local-v137.cjs');
 const { parseOfficialArgs } = require('../e2e/local-v137.cjs');
-const { EVIDENCE_CASES, evidenceEnabled, readStagedEvidence, publishEvidence, indexName } = require('../e2e/local-evidence.cjs');
+const { EVIDENCE_CASES, evidenceEnabled, readStagedEvidence, publishEvidence, missingFailureEvidence, indexName } = require('../e2e/local-evidence.cjs');
 const { casesFor, renderDashboard } = require('../e2e/oficial-dashboard.cjs');
 
 test('evidence is opt-in and only for the isolated headless full campaign', () => {
@@ -14,7 +14,13 @@ test('evidence is opt-in and only for the isolated headless full campaign', () =
   assert.equal(parseOfficialArgs([...scope, '--evidence']).evidence, true);
   for (const extra of ['--list', '--headed', 'CP-023', '--evidence'])
     assert.throws(() => parseOfficialArgs([...scope, '--evidence', extra]));
-  assert.throws(() => parseOfficialArgs(['--evidence']));
+  assert.equal(parseOfficialArgs(['--evidence']).scope, 'candidatos-si');
+  assert.equal(parseOfficialArgs([...scope, '--evidence']).nativeHtml, undefined);
+  assert.equal(parseOfficialArgs([...scope, '--evidence', '--native-html']).nativeHtml, true);
+  assert.throws(() => parseOfficialArgs([...scope, '--native-html']), /evidence/i);
+  for (const extra of ['--list', '--headed', 'CP-023', '--native-html']) {
+    assert.throws(() => parseOfficialArgs([...scope, '--evidence', '--native-html', extra]));
+  }
   assert.equal(evidenceEnabled({}), false);
   const env = { QA_V137_EVIDENCE: '1', QA_V137_LOCAL_RUNNER: '1', QA_V137_OFFICIAL: '1', QA_V137_LIST_ONLY: '0',
     CP029_ISOLATED_BACKEND: '1', QA_V137_SCOPE: 'candidatos-si', BASE_URL: 'http://127.0.0.1:4001',
@@ -24,6 +30,19 @@ test('evidence is opt-in and only for the isolated headless full campaign', () =
   for (const patch of [{ BASE_URL: 'https://real.example' }, { QA_V137_LIST_ONLY: '1' }, { QA_V137_FIXTURE_KEY: '' },
     { QA_V137_SELECTED_CASES: '["CP-023"]' }, { VITE_API_URL: 'http://127.0.0.1:44/api' }])
     assert.throws(() => evidenceEnabled({ ...env, ...patch }));
+});
+
+test('missing failure attachments are reported without changing the case result', () => {
+  const report = { tests: [
+    { variant: 'CP-023-01', status: 'failed', diagnostic: 'assertion' },
+    { variant: 'CP-069-01', status: 'passed' },
+  ] };
+  const evidence = [{ variant: 'CP-023-01', type: 'png', path: 'evidence/CP-023-01.png' }];
+  const missing = missingFailureEvidence(report, evidence);
+  assert.deepEqual(missing, [{ variant: 'CP-023-01', type: 'webm' }]);
+  const html = renderDashboard(report, { evidenceMissing: missing }, evidence);
+  assert.match(html, /Evidencia incompleta.*CP-023-01.*video/s);
+  assert.equal(report.tests[0].status, 'failed');
 });
 
 test('only allowlisted media from assertion failures is read; path escape fails closed', () => {

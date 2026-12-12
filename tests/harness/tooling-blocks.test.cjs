@@ -13,7 +13,7 @@ test('typed tooling failures propagate aggregate tooling-failed and exit2; asser
   for (const [message, diagnostic] of [["browserType.launch: Executable doesn't exist PRIVATE_CANARY", 'tooling-browser'],
     ['ECONNREFUSED PRIVATE_CANARY', 'tooling-connectivity']]) {
     const reporter = new Reporter();
-    const spec = { id: diagnostic, title: 'CP-010: catalogue', location: { file: path.join(root, 'tests/e2e/catalogo/catalogo.spec.js'), line: 9 } };
+    const spec = { id: diagnostic, title: 'CP-023: checkout', location: { file: path.join(root, 'tests/e2e/checkout/iva-cotizacion.spec.js'), line: 7 } };
     reporter.onBegin({}, { allTests: () => [spec] });
     reporter.completeness = complete;
     reporter.onTestEnd(spec, { status: 'failed', duration: 0, errors: [{ message }] });

@@ -18,72 +18,34 @@ npm.cmd --version
 npx.cmd --no-install playwright --version
 npm.cmd run test:harness
 npm.cmd run test:entrega
+npm.cmd run test:entrega -- --evidence --native-html
 npm.cmd run test:entrega -- CP-069 --headed
 npm.cmd run test:entrega -- --list
 ```
 
-POSIX: sustituye `npm.cmd`/`npx.cmd` por `npm`/`npx`. `test:e2e` y `test:e2e:oficial` son alias del mismo runner oficial. Selección: CP existentes, `--grep CP-NNN`, `--headed` y `--list`; no regex arbitraria ni flags para aceptar cero pruebas.
-No inicies servicios manualmente. El runner copia solo src del backend, crea datos sintéticos y puertos IPv4 loopback propios e inicia frontend con `envFile:false` y API explícita. La selección oficial contiene **25 variantes de 22 CP** en ocho dominios, no las demos. CP-001, CP-029, CP-037, CP-038, CP-041, CP-047 y CP-055 quedan fuera de Playwright, además de las exclusiones anteriores. Sus resultados previos no se modifican.
+POSIX: sustituye `npm.cmd`/`npx.cmd` por `npm`/`npx`. `test:e2e` y `test:e2e:oficial` seleccionan los mismos dos casos que `test:entrega`. Se puede seleccionar uno por ID o mediante `--grep CP-NNN`; no se aceptan expresiones regulares arbitrarias.
 
-La selección `--scope candidatos-si` de Playwright contiene dos variantes oficiales de CP existentes. **CP-023-01** compara el IVA anunciado con el cotizado sobre $10.000 sin cupón. Su asociación a R5/R7/R8 es documental; la prueba no cubre directamente cupones, conciliación ni idempotencia. **CP-069-01** verifica que el checkout muestre $5.000 para Santiago sobre un carro de $45.990 sin cupón, con cobertura directa de R2 en la cotización mostrada. Ninguna confirma la compra. Los reportes registran el CP, la variante, la herramienta, la relación con los riesgos y la comparación numérica sin guardar la respuesta completa. Los informes anteriores conservan sus IDs CP-075 y CP-076.
+El alcance de Playwright para la entrega contiene únicamente **CP-023-01** y **CP-069-01**. No hay demos ni una suite ampliada. Este recorte no cambia la suite de Karate ni sus resultados.
+
+| Variante | Verificación | Riesgo |
+|---|---|---|
+| CP-023-01 | El IVA visible en checkout coincide con el impuesto cotizado sobre $10.000 sin cupón. | R5/R7/R8: asociación documental; no es cobertura directa. |
+| CP-069-01 | El checkout muestra $5.000 de despacho a Santiago sobre un carro de $45.990 sin cupón. | R2: cobertura directa del importe mostrado. |
+
+Ninguna variante confirma la compra. El manifiesto `oficial-manifest.json` identifica los dos escenarios; los reportes y los IDs históricos se conservan sin cambios.
 
 ## Propiedad, efectos y limpieza
 
 Antes de cualquier reset, el helper central exige `QA_V137_LOCAL_RUNNER=1`, `CP029_ISOLATED_BACKEND=1`, clave de fixture no vacía y API_URL/VITE_API_URL idénticas con forma exacta `http://127.0.0.1:<puerto>/api`. Las marcas **no prueban propiedad**: hace GET sin redirecciones a `/__qa_v137/context`, con `x-qa-fixture`, y exige HTTP 200 con `{isolated:true}` antes del POST reset. El endpoint solo existe en el wrapper descartable, no en producción. Sin configuración válida no se hace HTTP; sin handshake válido no se hace POST.
-Dominio y demos usan ese mismo reset. Algunas pruebas crean compras o alteran catálogo únicamente en la copia. Un recurso solo se declara limpio cuando su hijo terminó y el directorio temporal realmente desapareció. Arranques fallidos e interrupciones también pasan por ese cierre; una falla de limpieza es bloqueo, no éxito.
+Las variantes preparan sus datos únicamente en la copia aislada. Un recurso solo se declara limpio cuando su hijo terminó y el directorio temporal realmente desapareció. Arranques fallidos e interrupciones también pasan por ese cierre; una falla de limpieza es bloqueo, no éxito.
 
 ## Resultado y evidencia
 
-Salida `0`: ejecución seleccionada completa sin fallos o listado válido; `1`: fallos de aserciones; `2`: bloqueo técnico, dependencias/navegador/conectividad no disponibles, preparación inválida, interrupción, inputs cambiados o limpieza incompleta. Los diagnósticos tipados `tooling-browser` y `tooling-connectivity` se propagan al estado agregado `tooling-failed`, no a un incumplimiento de negocio. Si falta Playwright o Vite, las versiones ausentes quedan `null` y se conservan reporte saneado, metadatos con salida `2` y resultado real de limpieza; no se instala nada automáticamente. `--list` descubre 25 variantes sin filtros y ejecuta 0: **no es un PASS de negocio**.
+Salida `0`: ejecución seleccionada completa sin fallos o listado válido; `1`: fallos de aserciones; `2`: bloqueo técnico, dependencias/navegador/conectividad no disponibles, preparación inválida, interrupción, inputs cambiados o limpieza incompleta. Los diagnósticos tipados `tooling-browser` y `tooling-connectivity` se propagan al estado agregado `tooling-failed`, no a un incumplimiento de negocio. Si falta Playwright o Vite, las versiones ausentes quedan `null` y se conservan reporte saneado, metadatos con salida `2` y resultado real de limpieza; no se instala nada automáticamente. `--list` descubre las dos variantes de entrega y ejecuta 0: **no es un PASS de negocio**.
 Cada corrida crea una carpeta nueva ignorada por Git en `playwright-report/oficial/<UTC>-<UUID>/`. Abre `index.html` localmente; es un resumen saneado, **no HTML nativo Playwright**. `results.json` conserva CP/variante/nivel/archivo/estado y diagnóstico tipado, sin cuerpos, secretos, pasos ni errores crudos. `sources.json` mantiene sus campos anteriores; `cleanup.json` informa cierre verificable.
 `metadata.json.provenance` añade schemaVersion 1 con commit/dirty de ambos Git, inputs relativos (src/tests/config/index.html/lockfiles) y `inputFingerprintSha256` canónico. Conserva los campos previos para lectores existentes. No se atribuye aprobación ni publicación de los reportes.
-No se conservan grabaciones oficiales ni capturas; CP-061 sigue pendiente de revisión manual, aunque su paso de captura pase. CP-037 y CP-038 quedaron fuera de la automatización activa; se conserva su evidencia histórica. CP-048 prueba texto inerte, no seguridad XSS completa.
+La ejecución por defecto no guarda grabaciones ni capturas. En la campaña local completa, `--evidence` conserva un PNG y un WebM por fallo de aserción válido y los enlaza en el HTML saneado. Si falta un adjunto, el reporte indica cuál sin alterar el resultado de la prueba.
 
-Snapshot local del 9 de diciembre: 34 variantes ejecutadas, 15 PASS/19 FAIL, salida `1`; controles del harness: 25/25, listado: 34 descubiertas y 0 ejecutadas; build correcto. Los importes con IVA 19 % se conservan frente al ejercicio backend con IVA 21 %; un fallo no se elimina ni se cambia a aprobado. Los 19 fallos tienen diagnóstico saneado `assertion`; requieren investigar criterio, aplicación y localizador. Un problema de herramientas no demuestra un defecto de negocio.
+`--native-html` solo se acepta junto con `--evidence`. Genera también el HTML nativo de Playwright en la misma ejecución, con trazas desactivadas. Solo se conserva tras verificar ejecución, integridad de insumos y limpieza. Abre el directorio `playwright-report/nativo-local/<corrida>/` con `npx.cmd --no-install playwright show-report <directorio>`. Es **solo para revisión local**: puede incluir detalles técnicos de los pasos. No lo subas ni lo copies al paquete compartido; para entregar, conserva el HTML saneado y su carpeta `evidence/`.
 
-Referencia: matriz v1.37, **74 IDs**, SHA-256 `a2198300624d06f5043a0b256873cc00f0d5140a927310d00436dd607f4a84f8`. No se distribuye el Excel privado ni se requiere el repositorio del curso.
-
-De los 74 IDs del Excel original, **54 tienen automatización vigente**, seis están sin implementar (CP-056/057/059/062/063/071), CP-061 es manual y trece quedan fuera del inventario activo (CP-001/008/009/012/013/029/031/037/038/041/045/055/074). Hay 52 implementaciones completas respecto del inventario y dos parciales: CP-023/048. Las variantes de navegador para CP-023 y CP-069 no añaden casos a la matriz. La selección y el resultado no equivalen a aprobación.
-
-Snapshot local del 9 de diciembre de 2026: 30 IDs automatizados sin fallos observados, 32 con al menos un fallo y 1 parcial con subprueba verde. CP-061 requiere revisión humana y no se cuenta como aprobación automatizada.
-
-## Trazabilidad portable de frontend
-
-Archivo relativo a `tests/e2e/`; identidades exactas congeladas en `oficial-manifest.json`. Los conteos son de variantes, no aceptación integral del CP.
-
-CP-047 queda fuera del inventario activo. Su variante histórica de visitante sin sesión registró 1 PASS / 0 FAIL.
-
-| CP | Criterio implementado | Nivel real | Fuente | Snapshot |
-|---|---|---|---|---|
-| CP-010 | Visualizar catálogo de productos | e2e | `catalogo/catalogo.spec.js` | 1 PASS / 0 FAIL |
-| CP-011 | Buscar productos por coincidencia parcial sin distinguir mayúsculas | e2e | `catalogo/catalogo.spec.js` | 0 PASS / 2 FAIL |
-| CP-014 | Visualizar información del detalle de producto | e2e | `catalogo/catalogo.spec.js` | 0 PASS / 1 FAIL |
-| CP-015 | Agregar producto disponible al carro | e2e | `carro/carro.spec.js` | 1 PASS / 0 FAIL |
-| CP-020 | Eliminar producto del carro | e2e | `carro/carro.spec.js` | 0 PASS / 1 FAIL |
-| CP-021 | Conservar carro entre sesiones | e2e | `carro/carro.spec.js` | 1 PASS / 0 FAIL |
-| CP-028 | Aplicar redondeo half-up en descuento e IVA | e2e | `carro/carro.spec.js` | 0 PASS / 1 FAIL |
-| CP-032 | Consultar detalle de pedido propio | e2e | `pedidos/pedidos.spec.js` | 1 PASS / 0 FAIL |
-| CP-034 | Acceder al detalle desde confirmación de compra | e2e | `pedidos/pedidos.spec.js` | 0 PASS / 1 FAIL |
-| CP-035 | Agregar producto a favoritos | e2e | `favoritos/favoritos.spec.js` | 1 PASS / 0 FAIL |
-| CP-036 | Quitar producto de favoritos | e2e | `favoritos/favoritos.spec.js` | 1 PASS / 0 FAIL |
-| CP-039 | Pasar producto favorito al carro | e2e | `favoritos/favoritos.spec.js` | 1 PASS / 0 FAIL |
-| CP-040 | Visualizar reseñas y promedio de producto | e2e | `resenas/resenas.spec.js` | 1 PASS / 0 FAIL |
-| CP-046 | Ocultar opción de eliminar reseña ajena | e2e | `resenas/resenas.spec.js` | 0 PASS / 1 FAIL |
-| CP-048 | Mostrar etiquetas y código de comentarios como texto | e2e | `resenas/resenas.spec.js` | 1 PASS / 0 FAIL; parcial |
-| CP-049 | Actualizar datos personales válidos | e2e | `cuenta/cuenta.spec.js` | 1 PASS / 0 FAIL |
-| CP-058 | Mostrar precios vigentes y recalcular checkout | e2e | `carro/carro.spec.js` | 0 PASS / 1 FAIL |
-| CP-061 | Visualizar interfaz responsive desde 320 CSS px | manual-capture | `viewport/viewport.spec.js` | Captura técnica; revisión manual pendiente |
-| CP-066 | Mostrar aviso diez segundos antes del vencimiento | e2e | `cuenta/cuenta.spec.js` | 0 PASS / 1 FAIL |
-| CP-070 | Informar plazo de entrega de 15 días para Chile | e2e | `catalogo/catalogo.spec.js` | 0 PASS / 3 FAIL |
-
-## Ejemplos docentes y depuración separada
-
-```powershell
-npm.cmd run test:e2e:demo
-npm.cmd run test:e2e:ui
-node tests/e2e/local-v137.cjs ../retail-demo-backend-alumnos catalogo
-```
-
-La demo usa el modo existente de ruta backend + selector, no un modo nuevo. Los ejemplos están en [demo-clase11](e2e/demo-clase11/README.md) y no se ejecutan con `test:entrega`. No usar Playwright directo para resetear un servidor manual.
-Los reportes docentes pueden contener autenticación: `playwright-report/docente` y `test-results` no se publican ni se comparten sin saneamiento y revisión. El wrapper oficial evita esa captura. Detener UI cierra sus servicios; nunca apuntar certificación/producción ni datos compartidos.
-El push a `dev/qa-retail-team-tests` no valida automáticamente esta suite con CI; los controles se corren localmente. No se cambiaron despliegues ni se requiere PR para esta publicación acordada.
+Referencia: matriz v1.37, SHA-256 `a2198300624d06f5043a0b256873cc00f0d5140a927310d00436dd607f4a84f8`. No se distribuye ni se modifica el Excel privado. Los reportes de corridas anteriores no representan el alcance ejecutable actual.

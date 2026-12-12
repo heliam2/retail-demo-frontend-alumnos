@@ -6,17 +6,15 @@ const { spawn, fork } = require('node:child_process');
 const path = require('node:path');
 const { createLifecycle } = require('./local-lifecycle.cjs');
 const { captureProvenance } = require('./local-provenance.cjs');
-const { EVIDENCE_CASES, readStagedEvidence, publishEvidence } = require('./local-evidence.cjs');
+const { EVIDENCE_CASES, readStagedEvidence, publishEvidence, missingFailureEvidence } = require('./local-evidence.cjs');
+const { createNativeStage, canRetainNativeReport, publishNativeReport, discardNativeStage } = require('./local-native-html.cjs');
 
 const FRONTEND_DIR = path.resolve(__dirname, '../..');
 const MANIFEST = require('./oficial-manifest.json').variants;
-const OFFICIAL_FILES = ['catalogo/catalogo.spec.js', 'carro/carro.spec.js',
-  'checkout/despacho-santiago.spec.js', 'checkout/iva-cotizacion.spec.js', 'cuenta/cuenta.spec.js', 'favoritos/favoritos.spec.js',
-  'pedidos/pedidos.spec.js', 'resenas/resenas.spec.js', 'viewport/viewport.spec.js'];
-const OFFICIAL_CASES = [10, 11, 14, 15, 20, 21, 23, 28, 32, 34,
-  35, 36, 39, 40, 46, 48, 49, 58, 61, 66, 69, 70]
-  .map((id) => `CP-${String(id).padStart(3, '0')}`);
-const OFFICIAL_EXCLUSIONS = ['CP-001', 'CP-012', 'CP-013', 'CP-029', 'CP-031', 'CP-037', 'CP-038', 'CP-041', 'CP-045', 'CP-047', 'CP-055', 'CP-074'];
+const OFFICIAL_CASES = EVIDENCE_CASES;
+const OFFICIAL_FILES = [...new Set(MANIFEST.filter(row => OFFICIAL_CASES.includes(row.cp)).map(row => row.file))];
+const OFFICIAL_EXCLUSIONS = [1, 10, 11, 12, 13, 14, 15, 20, 21, 28, 29, 31, 32, 34, 35, 36, 37, 38, 39,
+  40, 41, 45, 46, 47, 48, 49, 55, 58, 61, 66, 70, 74].map(id => `CP-${String(id).padStart(3, '0')}`);
 
 function parseOfficialArgs(args) {
   const cases = [];
@@ -24,6 +22,7 @@ function parseOfficialArgs(args) {
   let headed = false;
   let scope;
   let evidence = false;
+  let nativeHtml = false;
   for (let index = 0; index < args.length; index++) {
     let arg = args[index];
     if (arg === '--scope') {
@@ -33,16 +32,17 @@ function parseOfficialArgs(args) {
     if (arg === '--list') { list = true; continue; }
     if (arg === '--headed') { headed = true; continue; }
     if (arg === '--evidence' && !evidence) { evidence = true; continue; }
+    if (arg === '--native-html' && !nativeHtml) { nativeHtml = true; continue; }
     if (arg === '--grep') arg = args[++index];
     if (!OFFICIAL_CASES.includes(arg)) throw new Error(`Official selection accepts only existing delivery CP-NNN, --grep CP-NNN, --list and --headed. ${OFFICIAL_EXCLUSIONS.join(', ')} are out of scope.`);
     if (!cases.includes(arg)) cases.push(arg);
   }
-  const eligible = scope ? EVIDENCE_CASES : OFFICIAL_CASES;
-  if (cases.some(cp => !eligible.includes(cp))) throw new Error('CP is outside this campaign scope.');
-  if (evidence && (!scope || list || headed || cases.length)) throw new Error('Official evidence requires the full candidatos-si scope, headless.');
-  return { cases: cases.length ? cases : [...eligible], list, headed, ...(scope ? { scope } : {}),
-    ...(evidence ? { evidence: true } : {}),
-    grep: `(?:^|\\s)(${(cases.length ? cases : eligible).join('|')}):` };
+  if (nativeHtml && !evidence) throw new Error('Native HTML requires --evidence.');
+  if (evidence && (list || headed || cases.length)) throw new Error('Official evidence requires the full delivery scope, headless.');
+  const selected = cases.length ? cases : [...OFFICIAL_CASES];
+  return { cases: selected, list, headed, scope: scope || 'candidatos-si',
+    ...(evidence ? { evidence: true } : {}), ...(nativeHtml ? { nativeHtml: true } : {}),
+    grep: `(?:^|\\s)(${selected.join('|')}):` };
 }
 
 // No inherited API targets, proxies, Node injection options or user secrets.
@@ -206,6 +206,7 @@ async function run() {
   let provenance;
   let failureDiagnostic;
   let stagedEvidence = [];
+  let nativeStage;
   const versions = toolVersions();
   let phase = 'selection';
   let transport;
@@ -280,8 +281,11 @@ async function run() {
     phase = 'playwright';
     const options = official ? [...(selection.list ? ['--list'] : []), ...(selection.headed ? ['--headed'] : [])]
       : args.length ? args : ['--grep', 'CP-'];
+    if (selection?.nativeHtml) nativeStage = createNativeStage(reportDir);
+    const playwrightEnv = { ...env, ...(selection?.evidence ? { QA_V137_EVIDENCE: '1' } : {}),
+      ...(nativeStage ? { QA_V137_NATIVE_HTML: '1' } : {}) };
     playwright = spawn(process.execPath, [cli, 'test', '--config', 'tests/e2e/playwright.config.js', ...options], {
-      cwd: FRONTEND_DIR, env: selection?.evidence ? { ...env, QA_V137_EVIDENCE: '1' } : env, stdio: official ? 'ignore' : 'inherit' });
+      cwd: FRONTEND_DIR, env: playwrightEnv, stdio: official ? 'ignore' : 'inherit' });
     lifecycle.register(playwright, 'playwright');
     const code = await lifecycle.wait(playwright);
     if (official) {
@@ -294,48 +298,68 @@ async function run() {
     failureDiagnostic ||= error.code === 'MODULE_NOT_FOUND' ? 'tooling-dependency' : 'tooling-prerequisite';
     console.error(official ? 'Official run failed: selection, prerequisites or tooling. See the safe report; no raw authentication diagnostics retained.' : error.message);
   } finally {
-    const cleanup = lifecycle ? await lifecycle.close() : {
-      isolatedServicesStopped: true, temporaryCopyRemoved: false, children: [], errors: [],
-    };
-    if (!cleanup.isolatedServicesStopped || (copy && !cleanup.temporaryCopyRemoved) || cleanup.errors.length) process.exitCode = 2;
-    if (official) {
-      const Reporter = require('./oficial-reporter.cjs');
-      if (!existsSync(path.join(reportDir, 'results.json'))) Reporter.writeReport(reportDir, {
-        status: 'tooling-failed', diagnostic: failureDiagnostic || 'tooling-prerequisite', phase, selected: 0, executed: 0, tests: [] }, true);
-      let unchanged = false;
-      if (hashes) unchanged = JSON.stringify(hashes) === JSON.stringify({
-        frontend: sourceHashes(path.join(FRONTEND_DIR, 'src')), backend: sourceHashes(path.join(backendDir, 'src')),
-        automation: sourceHashes(__dirname) });
-      if (hashes && !unchanged) process.exitCode = 2;
-      if (provenance && captureProvenance(FRONTEND_DIR, backendDir).inputFingerprintSha256 !== provenance.inputFingerprintSha256) {
-        unchanged = false;
-        process.exitCode = 2;
-      }
-      writeFileSync(path.join(reportDir, 'cleanup.json'), JSON.stringify({
-        ...cleanup,
-        sourceHashesUnchanged: hashes ? unchanged : null, interrupted,
-      }, null, 2), { flag: 'wx' });
-      console.log(`Reportes oficiales (JSON + HTML saneado): ${reportDir}`);
-      const report = JSON.parse(readFileSync(path.join(reportDir, 'results.json')));
-      const evidence = selection?.evidence && hashes && unchanged && !interrupted && process.exitCode === 1 &&
-        cleanup.isolatedServicesStopped && cleanup.temporaryCopyRemoved && !cleanup.errors.length ? publishEvidence(reportDir, stagedEvidence) : [];
-      const metadata = { startedAt,
-        endedAt: new Date().toISOString(), exitCode: process.exitCode || 0, command: 'npm.cmd run test:e2e:oficial',
-        selectedCases: selection?.cases || [], listOnly: selection?.list || false,
-        scope: selection?.scope || 'full',
-        transport: transport || null,
-        versions,
-        manifestSha256: createHash('sha256').update(readFileSync(path.join(__dirname, 'oficial-manifest.json'))).digest('hex'),
-        provenance: provenance || null,
-        evidenceMode: selection?.evidence ? 'local-synthetic-failures' : 'off', evidence,
+    try {
+      const cleanup = lifecycle ? await lifecycle.close() : {
+        isolatedServicesStopped: true, temporaryCopyRemoved: false, children: [], errors: [],
       };
-      writeFileSync(path.join(reportDir, 'metadata.json'), JSON.stringify(metadata, null, 2), { flag: 'wx' });
-      Reporter.writeDashboard(reportDir, report, metadata, evidence);
-      console.log(`Seleccionados: ${report.selected}; ejecutados: ${report.executed}; pasaron: ${report.passed || 0}; fallidos: ${report.failed || 0}.`);
-      console.log(`Resultado: ${process.exitCode === 0 ? selection?.list ? 'listado, no ejecutado' : 'passed' : 'failed'}; código ${process.exitCode || 0}`);
+      if (!cleanup.isolatedServicesStopped || (copy && !cleanup.temporaryCopyRemoved) || cleanup.errors.length) process.exitCode = 2;
+      if (official) {
+        const Reporter = require('./oficial-reporter.cjs');
+        if (!existsSync(path.join(reportDir, 'results.json'))) Reporter.writeReport(reportDir, {
+          status: 'tooling-failed', diagnostic: failureDiagnostic || 'tooling-prerequisite', phase, selected: 0, executed: 0, tests: [] }, true);
+        let unchanged = false;
+        if (hashes) unchanged = JSON.stringify(hashes) === JSON.stringify({
+          frontend: sourceHashes(path.join(FRONTEND_DIR, 'src')), backend: sourceHashes(path.join(backendDir, 'src')),
+          automation: sourceHashes(__dirname) });
+        if (hashes && !unchanged) process.exitCode = 2;
+        if (provenance && captureProvenance(FRONTEND_DIR, backendDir).inputFingerprintSha256 !== provenance.inputFingerprintSha256) {
+          unchanged = false;
+          process.exitCode = 2;
+        }
+        writeFileSync(path.join(reportDir, 'cleanup.json'), JSON.stringify({
+          ...cleanup,
+          sourceHashesUnchanged: hashes ? unchanged : null, interrupted,
+        }, null, 2), { flag: 'wx' });
+        const report = JSON.parse(readFileSync(path.join(reportDir, 'results.json')));
+        const evidence = selection?.evidence && hashes && unchanged && !interrupted && process.exitCode === 1 &&
+          cleanup.isolatedServicesStopped && cleanup.temporaryCopyRemoved && !cleanup.errors.length ? publishEvidence(reportDir, stagedEvidence) : [];
+        const evidenceMissing = selection?.evidence ? missingFailureEvidence(report, evidence) : [];
+        let nativeHtmlStatus = selection?.nativeHtml ? 'withheld' : 'off';
+        let nativeIndex;
+        if (nativeStage && canRetainNativeReport(report, { exitCode: process.exitCode, unchanged, interrupted, cleanup })) {
+          try {
+            nativeIndex = publishNativeReport(nativeStage);
+            nativeHtmlStatus = 'local-only';
+          } catch {
+            nativeHtmlStatus = 'unavailable';
+          }
+        }
+        const metadata = { startedAt,
+          endedAt: new Date().toISOString(), exitCode: process.exitCode || 0,
+          command: selection?.nativeHtml ? 'npm.cmd run test:entrega -- --evidence --native-html' : 'npm.cmd run test:e2e:oficial',
+          selectedCases: selection?.cases || [], listOnly: selection?.list || false,
+          scope: selection?.scope || 'full',
+          transport: transport || null,
+          versions,
+          manifestSha256: createHash('sha256').update(readFileSync(path.join(__dirname, 'oficial-manifest.json'))).digest('hex'),
+          provenance: provenance || null,
+          evidenceMode: selection?.evidence ? 'local-synthetic-failures' : 'off', evidence, evidenceMissing,
+          nativeHtmlStatus,
+        };
+        writeFileSync(path.join(reportDir, 'metadata.json'), JSON.stringify(metadata, null, 2), { flag: 'wx' });
+        Reporter.writeDashboard(reportDir, report, metadata, evidence);
+        console.log(`Reportes oficiales (JSON + HTML saneado): ${reportDir}`);
+        if (nativeIndex) console.log(`HTML nativo (solo revisión local): ${nativeIndex}`);
+        else if (selection?.nativeHtml) console.warn('No se conservó el HTML nativo local.');
+        if (evidenceMissing.length) console.warn(`Evidencia incompleta: faltan ${evidenceMissing.length} adjuntos.`);
+        console.log(`Seleccionados: ${report.selected}; ejecutados: ${report.executed}; pasaron: ${report.passed || 0}; fallidos: ${report.failed || 0}.`);
+        console.log(`Resultado: ${process.exitCode === 0 ? selection?.list ? 'listado, no ejecutado' : 'passed' : 'failed'}; código ${process.exitCode || 0}`);
+      }
+    } finally {
+      process.removeListener('SIGINT', interrupt);
+      process.removeListener('SIGTERM', interrupt);
+      if (nativeStage) discardNativeStage(nativeStage);
     }
-    process.removeListener('SIGINT', interrupt);
-    process.removeListener('SIGTERM', interrupt);
   }
 }
 

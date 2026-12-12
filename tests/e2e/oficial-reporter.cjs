@@ -80,8 +80,8 @@ class OfficialReporter {
       executed: tests.filter((row) => !['not-run', 'skipped'].includes(row.status)).length,
       passed: tests.filter((row) => row.status === 'passed').length,
       failed: tests.filter((row) => ['failed', 'timedOut', 'interrupted'].includes(row.status)).length,
-      excluded: ['demo-clase11', ...OFFICIAL_EXCLUSIONS],
-      approval: 'Execution is not business approval; CP-061 requires manual review. Mocked scenarios are not full E2E.', tests };
+      excluded: [...OFFICIAL_EXCLUSIONS],
+      approval: 'Execution is not business approval. Checkout quotations do not confirm a purchase.', tests };
   }
   onEnd(result) {
     if (evidenceEnabled(process.env)) writeFileSync(path.join(process.env.QA_V137_ARTIFACT_DIR, indexName),
